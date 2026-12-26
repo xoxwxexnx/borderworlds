@@ -17,17 +17,25 @@ Works across **all Linux window managers and desktop environments** (Wayland & X
 - **Isolated Save Profiles** — Keeps each profile's `SaveData` folder and enabled mods completely separate, while preserving an untouched backup of your original saves.
 - **Built-in Config Editor & Settings Menu** — Edit `WillowInput.ini`, console keybinds, and mod `settings.json` / `.txt` files right inside the app.
 
-## Quick Install
+## Quick Install (One Command)
+
+Install the precompiled Linux x86_64 release directly from your terminal (with progress bar & logs):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/xoxwxexnx/borderworlds/master/install.sh | bash
+```
+
+Or clone and build from source:
 
 ```bash
 git clone https://github.com/xoxwxexnx/borderworlds.git
 cd borderworlds
-./install.sh
+./install.sh --from-source
 ```
 
-`install.sh` detects your distro (`pacman`, `apt`, `dnf`, or `zypper`), installs Qt6/CMake build dependencies if needed, compiles a release binary, installs the `.desktop` entry + icon into `~/.local`, and registers `borderworlds` as your `nxm://` handler.
+`install.sh` automatically detects your distro (`pacman`, `apt`, `dnf`, or `zypper`), ensures Qt6 runtime libraries are installed, downloads the latest precompiled release (or builds from source on non-x86_64 architectures), installs the `.desktop` entry + icon into `~/.local`, and registers `borderworlds` as your `nxm://` handler.
 
-Pass `--prefix=/usr/local` to install system-wide, or `--skip-deps` if Qt6 and CMake are already installed.
+Pass `--prefix=/usr/local` to install system-wide, or `--skip-deps` to skip package manager checks.
 
 ## Keyboard Shortcuts
 
