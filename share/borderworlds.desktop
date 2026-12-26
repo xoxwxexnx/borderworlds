@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Børderworlds
+Comment=Borderlands 1 & 2 mod manager for Linux with isolated saves, dependency resolution, and compatibility checks
+Comment[da]=Mod-håndtering til Borderlands 1 og 2 med adskilte gemmefiler og kompatibilitetstjek
+Exec=borderworlds %u
+Icon=borderworlds
+Terminal=false
+Categories=Game;Utility;
+MimeType=x-scheme-handler/nxm;
+StartupWMClass=borderworlds
