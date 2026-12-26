@@ -205,6 +205,15 @@ if [ "$FROM_SOURCE" -eq 1 ] || [ "$ARCH" != "x86_64" ]; then
 fi
 
 progress 95 "Registering nxm:// handler & desktop menu"
+DESKTOP_FILE="$PREFIX/share/applications/borderworlds.desktop"
+if [ -f "$DESKTOP_FILE" ]; then
+  # Use an absolute Exec= path so desktop menus (e.g. Cinnamon/Mint, GNOME, XFCE)
+  # show the app even when ~/.local/bin isn't in the graphical session's PATH.
+  sed -i "s|^Exec=borderworlds|Exec=$PREFIX/bin/borderworlds|" "$DESKTOP_FILE"
+  if ! grep -q "^TryExec=" "$DESKTOP_FILE"; then
+    sed -i "/^Exec=/a TryExec=$PREFIX/bin/borderworlds" "$DESKTOP_FILE"
+  fi
+fi
 if command -v xdg-mime >/dev/null 2>&1; then
   run_logged "xdg-mime default borderworlds.desktop x-scheme-handler/nxm" \
     xdg-mime default borderworlds.desktop x-scheme-handler/nxm || true
@@ -212,6 +221,10 @@ fi
 if command -v update-desktop-database >/dev/null 2>&1 && [ -d "$PREFIX/share/applications" ]; then
   run_logged "update-desktop-database $PREFIX/share/applications" \
     update-desktop-database "$PREFIX/share/applications" || true
+fi
+if command -v gtk-update-icon-cache >/dev/null 2>&1 && [ -d "$PREFIX/share/icons/hicolor" ]; then
+  run_logged "gtk-update-icon-cache $PREFIX/share/icons/hicolor" \
+    gtk-update-icon-cache -f -t "$PREFIX/share/icons/hicolor" || true
 fi
 
 progress 100 "Børderworlds installed!"
