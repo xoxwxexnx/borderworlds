@@ -173,7 +173,8 @@ private slots:
         QTemporaryDir steamDir;
         QDir root(steamDir.path());
         QVERIFY(root.mkpath("steamapps/common/Borderlands 2/Binaries/Win32"));
-        QVERIFY(root.mkpath("steamapps/compatdata/49520/pfx/drive_c/users/steamuser/Documents/My Games/Borderlands 2/WillowGame/SaveData"));
+        // Proton creates lowercase "My games" on Linux; verify case-insensitive resolution!
+        QVERIFY(root.mkpath("steamapps/compatdata/49520/pfx/drive_c/users/steamuser/Documents/My games/Borderlands 2/WillowGame/SaveData"));
         QVERIFY(write(root.filePath("steamapps/common/Borderlands 2/Binaries/Win32/Borderlands2.exe"), "exe"));
         QVERIFY(write(root.filePath("steamapps/common/Borderlands 2/Binaries/Win32/ddraw.dll"), "dll"));
 
@@ -184,6 +185,8 @@ private slots:
         QVERIFY(games[0].windowsVersion);
         QVERIFY(!games[0].nativeLinuxBuild);
         QVERIFY(games[0].sdkInstalled);
+        QVERIFY(QDir(games[0].savePath).exists());
+        QVERIFY(games[0].savePath.contains("My games"));
         QVERIFY(games[0].launchOptions().contains("ddraw=n,b"));
     }
 

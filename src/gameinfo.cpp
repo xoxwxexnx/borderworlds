@@ -191,18 +191,52 @@ bool GameDetector::isSdkInstalled(const GameSpec &spec, const QString &installPa
     );
 }
 
+static QString resolveCaseInsensitive(const QString &baseDir, const QString &relPath) {
+    QDir current(baseDir);
+    const QStringList parts = relPath.split('/', Qt::SkipEmptyParts);
+    for (int i = 0; i < parts.size(); ++i) {
+        const QString &part = parts[i];
+        const QString direct = current.filePath(part);
+        if (QFileInfo::exists(direct)) {
+            if (i + 1 == parts.size())
+                return QDir::cleanPath(direct);
+            current = QDir(direct);
+            continue;
+        }
+        // Match case-insensitively on Linux filesystems (e.g. "My games" vs "My Games").
+        QString matched;
+        if (current.exists()) {
+            const auto entries = current.entryList(QDir::AllEntries | QDir::NoDotAndDotDot);
+            for (const QString &entry : entries) {
+                if (entry.compare(part, Qt::CaseInsensitive) == 0) {
+                    matched = current.filePath(entry);
+                    break;
+                }
+            }
+        }
+        if (matched.isEmpty()) {
+            // Append remaining segments as-is if the folder doesn't exist yet.
+            return QDir::cleanPath(current.filePath(parts.mid(i).join('/')));
+        }
+        if (i + 1 == parts.size())
+            return QDir::cleanPath(matched);
+        current = QDir(matched);
+    }
+    return QDir::cleanPath(baseDir);
+}
+
 static QString findSaveOrIniInPrefix(const QString &prefixDir, const QString &relPath) {
     const QDir pfx(prefixDir);
     const QString userRoot = pfx.filePath(QStringLiteral("drive_c/users/steamuser"));
-    const QString primary = QDir(userRoot).filePath(relPath);
+    const QString primary = resolveCaseInsensitive(userRoot, relPath);
     if (QFileInfo::exists(primary))
         return primary;
 
     // Older Wine/Proton prefixes use "My Documents" instead of "Documents".
     QString altRel = relPath;
-    if (altRel.startsWith(QStringLiteral("Documents/")))
+    if (altRel.startsWith(QStringLiteral("Documents/"), Qt::CaseInsensitive))
         altRel.replace(0, 10, QStringLiteral("My Documents/"));
-    const QString alt = QDir(userRoot).filePath(altRel);
+    const QString alt = resolveCaseInsensitive(userRoot, altRel);
     if (QFileInfo::exists(alt))
         return alt;
 
