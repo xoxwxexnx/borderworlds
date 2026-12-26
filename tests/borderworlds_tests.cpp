@@ -295,7 +295,7 @@ private slots:
         modA.name = "Mod A";
         modA.kind = "sdkmod";
         modA.files = {"shared.sdkmod"};
-        modA.dependencies = {"sdk:bl2-text-mod-loader"};
+        modA.dependencies = {"sdk:text-mod-loader"};
         modA.enabled = true;
 
         InstalledMod modB;
@@ -312,7 +312,7 @@ private slots:
         for (const auto &i : issues) {
             if (i.fixAction == "install_sdk")
                 sawMissingSdk = true;
-            if (i.fixAction == "install_dep:sdk:bl2-text-mod-loader")
+            if (i.fixAction == "install_dep:sdk:text-mod-loader")
                 sawMissingDep = true;
             if (i.title.contains("File conflict"))
                 sawConflict = true;

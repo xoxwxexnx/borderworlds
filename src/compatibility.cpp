@@ -94,12 +94,12 @@ QList<CompatibilityIssue> CompatibilityChecker::evaluate(
 
     // 2. Text Mod Loader dependency check for BL2 text mods
     if (hasTextMods && game.spec.id == QStringLiteral("bl2")
-        && !enabledIds.contains(QStringLiteral("sdk:bl2-text-mod-loader"))) {
+        && !enabledIds.contains(QStringLiteral("sdk:text-mod-loader"))) {
         issues.append({
             QStringLiteral("warning"),
             QStringLiteral("Text Mod Loader not active"),
             QStringLiteral("You have BL2 text/patch mods enabled. Install Text Mod Loader to auto-execute them on launch."),
-            QStringLiteral("install_dep:sdk:bl2-text-mod-loader"),
+            QStringLiteral("install_dep:sdk:text-mod-loader"),
             QStringLiteral("Install Text Mod Loader"),
         });
     }

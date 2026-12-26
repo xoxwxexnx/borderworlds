@@ -137,6 +137,7 @@ private:
     QString m_browseSource = QStringLiteral("all"); // "all", "sdk-db", "gamebanana", "nexus"
     QString m_searchQuery;
 
+    QList<CatalogMod> m_sdkMods;
     QList<CatalogMod> m_gbMods;
     QList<CatalogMod> m_nxMods;
     QMap<QString, CatalogMod> m_pendingMods;

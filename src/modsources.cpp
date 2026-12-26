@@ -66,48 +66,155 @@ QNetworkRequest ModSources::makeRequest(const QUrl &url, const QString &nexusApi
 QList<CatalogMod> ModSources::curatedSdkMods(const QString &gameId) {
     if (gameId == QStringLiteral("bl2")) {
         return {
-            {QStringLiteral("sdk:bl2-loot-randomizer"), QStringLiteral("sdk-db"), gameId,
-             QStringLiteral("Loot Randomizer"), QStringLiteral("RedxYeti"), QStringLiteral("Latest"),
+            {QStringLiteral("sdk:lootrandomizer"), QStringLiteral("sdk-db"), gameId,
+             QStringLiteral("Loot Randomizer"), QStringLiteral("mopioid"), QStringLiteral("Latest"),
              QStringLiteral("Randomizes loot pools, dedicated drops, and gear sources across Borderlands 2."),
-             QStringLiteral("https://github.com/RedxYeti/BL2-Loot-Randomizer"),
-             QStringLiteral("RedxYeti/BL2-Loot-Randomizer"), QString(),
-             {QStringLiteral("bin:python-sdk")}, true},
-            {QStringLiteral("sdk:bl2-enemy-randomizer"), QStringLiteral("sdk-db"), gameId,
-             QStringLiteral("Enemy Randomizer"), QStringLiteral("juso40"), QStringLiteral("Latest"),
-             QStringLiteral("Randomizes enemy spawns, bosses, and encounters throughout Pandora."),
-             QStringLiteral("https://github.com/juso40/bl2sdk_Mods"),
-             QStringLiteral("juso40/bl2sdk_Mods"), QString(),
-             {QStringLiteral("bin:python-sdk")}, true},
-            {QStringLiteral("sdk:bl2-text-mod-loader"), QStringLiteral("sdk-db"), gameId,
+             QStringLiteral("https://bl-sdk.github.io/willow2-mod-db/mods/lootrandomizer/"),
+             QString(), QStringLiteral("lootrandomizer"),
+             {QStringLiteral("bin:python-sdk")}, false},
+            {QStringLiteral("sdk:crossclassskillrandomizer"), QStringLiteral("sdk-db"), gameId,
+             QStringLiteral("Cross-Class Skill Randomizer"), QStringLiteral("bl-sdk"), QStringLiteral("Latest"),
+             QStringLiteral("Randomizes skills across all Vault Hunter classes in Borderlands 2."),
+             QStringLiteral("https://bl-sdk.github.io/willow2-mod-db/mods/crossclassskillrandomizer/"),
+             QString(), QStringLiteral("crossclassskillrandomizer"),
+             {QStringLiteral("bin:python-sdk")}, false},
+            {QStringLiteral("sdk:text-mod-loader"), QStringLiteral("sdk-db"), gameId,
              QStringLiteral("Text Mod Loader"), QStringLiteral("apple1417"), QStringLiteral("Latest"),
              QStringLiteral("Auto-executes BLCMM / OpenBLCMM text mods (like UCP, Exodus, Reborn) on launch."),
-             QStringLiteral("https://github.com/apple1417/bl-sdk-mods"),
-             QStringLiteral("apple1417/bl-sdk-mods"), QString(),
-             {QStringLiteral("bin:python-sdk")}, true},
-            {QStringLiteral("sdk:bl2-dialog-skipper"), QStringLiteral("sdk-db"), gameId,
+             QStringLiteral("https://bl-sdk.github.io/willow2-mod-db/mods/text-mod-loader/"),
+             QString(), QStringLiteral("text-mod-loader"),
+             {QStringLiteral("bin:python-sdk")}, false},
+            {QStringLiteral("sdk:dialog-skipper"), QStringLiteral("sdk-db"), gameId,
              QStringLiteral("Dialog Skipper"), QStringLiteral("apple1417"), QStringLiteral("Latest"),
              QStringLiteral("Skip unskippable NPC dialogue and speed up repeat playthroughs."),
-             QStringLiteral("https://bl-sdk.github.io/willow2-mod-db/"),
-             QStringLiteral("apple1417/bl-sdk-mods"), QString(),
-             {QStringLiteral("bin:python-sdk")}, true},
-            {QStringLiteral("sdk:bl2-commander"), QStringLiteral("sdk-db"), gameId,
+             QStringLiteral("https://bl-sdk.github.io/willow2-mod-db/mods/dialog-skipper/"),
+             QString(), QStringLiteral("dialog-skipper"),
+             {QStringLiteral("bin:python-sdk")}, false},
+            {QStringLiteral("sdk:commander"), QStringLiteral("sdk-db"), gameId,
              QStringLiteral("Commander"), QStringLiteral("mopioid"), QStringLiteral("Latest"),
              QStringLiteral("Save/load positions, toggle speed, and test builds with hotkeys."),
-             QStringLiteral("https://github.com/mopioid/Borderlands-Commander"),
-             QStringLiteral("mopioid/Borderlands-Commander"), QString(),
-             {QStringLiteral("bin:python-sdk")}, true},
+             QStringLiteral("https://bl-sdk.github.io/willow2-mod-db/mods/commander/"),
+             QString(), QStringLiteral("commander"),
+             {QStringLiteral("bin:python-sdk")}, false},
         };
     }
 
     // BL1 & BL1 Enhanced SDK mods
     return {
-        {QStringLiteral("sdk:bl1-loot-randomizer"), QStringLiteral("sdk-db"), gameId,
-         QStringLiteral("BL1 SDK Mod Database"), QStringLiteral("bl-sdk"), QStringLiteral("Latest"),
-         QStringLiteral("Official Willow1 PythonSDK mod collection for Borderlands 1 & GOTY Enhanced."),
-         QStringLiteral("https://bl-sdk.github.io/willow1-mod-db/"),
-         QStringLiteral("bl-sdk/willow1-mod-manager"), QString(),
-         {QStringLiteral("bin:python-sdk")}, true},
+        {QStringLiteral("sdk:better-skill-tree-ui"), QStringLiteral("sdk-db"), gameId,
+         QStringLiteral("Better Skill Tree UI"), QStringLiteral("bl-sdk"), QStringLiteral("Latest"),
+         QStringLiteral("Improved skill tree layout for Borderlands 1 & GOTY Enhanced."),
+         QStringLiteral("https://bl-sdk.github.io/willow1-mod-db/mods/better-skill-tree-ui/"),
+         QString(), QStringLiteral("better-skill-tree-ui"),
+         {QStringLiteral("bin:python-sdk")}, false},
+        {QStringLiteral("sdk:autolootbl1e"), QStringLiteral("sdk-db"), gameId,
+         QStringLiteral("AutoLoot BL1E"), QStringLiteral("bl-sdk"), QStringLiteral("Latest"),
+         QStringLiteral("Automatically picks up ammo, money, and consumables in Borderlands GOTY Enhanced."),
+         QStringLiteral("https://bl-sdk.github.io/willow1-mod-db/mods/autolootbl1e/"),
+         QString(), QStringLiteral("autolootbl1e"),
+         {QStringLiteral("bin:python-sdk")}, false},
     };
+}
+
+void ModSources::fetchSdkDb(const QString &gameId, const QString &query) {
+    const QString dbSlug = (gameId == QStringLiteral("bl2"))
+        ? QStringLiteral("willow2-mod-db")
+        : QStringLiteral("willow1-mod-db");
+    const QUrl url(QStringLiteral("https://bl-sdk.github.io/%1/").arg(dbSlug));
+    QNetworkRequest req(url);
+    req.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("BorderworldsModManager/0.2.0 (Linux)"));
+
+    auto *reply = m_nam.get(req);
+    connect(reply, &QNetworkReply::finished, this, [this, reply, gameId, dbSlug, query]() {
+        reply->deleteLater();
+        if (reply->error() != QNetworkReply::NoError) {
+            emit browseError(QStringLiteral("sdk-db"), reply->errorString());
+            return;
+        }
+
+        const QString html = QString::fromUtf8(reply->readAll());
+        const QRegularExpression re(
+            QStringLiteral("href=\"/%1/mods/([^\"/]+)/\"[^>]*>([^<]+)</a>").arg(dbSlug));
+        const QString needle = query.trimmed().toLower();
+
+        QList<CatalogMod> mods;
+        QSet<QString> seen;
+        auto it = re.globalMatch(html);
+        while (it.hasNext()) {
+            const auto m = it.next();
+            const QString slug = m.captured(1).trimmed();
+            const QString name = m.captured(2).trimmed();
+            if (slug.isEmpty() || name.isEmpty() || seen.contains(slug))
+                continue;
+            seen.insert(slug);
+
+            if (!needle.isEmpty() && !name.toLower().contains(needle) && !slug.toLower().contains(needle))
+                continue;
+
+            mods.append(CatalogMod{
+                QStringLiteral("sdk:%1").arg(slug),
+                QStringLiteral("sdk-db"),
+                gameId,
+                name,
+                QStringLiteral("BL-SDK Mod DB"),
+                QStringLiteral("Latest"),
+                QStringLiteral("Official PythonSDK mod from bl-sdk.github.io/%1").arg(dbSlug),
+                QStringLiteral("https://bl-sdk.github.io/%1/mods/%2/").arg(dbSlug, slug),
+                QString(),
+                slug,
+                {QStringLiteral("bin:python-sdk")},
+                false,
+            });
+        }
+        emit browseResultsReady(QStringLiteral("sdk-db"), mods);
+    });
+}
+
+void ModSources::resolveSdkDbDownload(const CatalogMod &mod) {
+    QNetworkRequest req{QUrl(mod.pageUrl)};
+    req.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("BorderworldsModManager/0.2.0 (Linux)"));
+
+    auto *reply = m_nam.get(req);
+    connect(reply, &QNetworkReply::finished, this, [this, reply, mod]() {
+        reply->deleteLater();
+        if (reply->error() != QNetworkReply::NoError) {
+            emit resolveError(mod.id, tr("Failed to load mod page: %1").arg(reply->errorString()));
+            return;
+        }
+
+        const QString html = QString::fromUtf8(reply->readAll());
+
+        // 1. Prefer a direct .sdkmod or .zip download link on the official mod page.
+        static const QRegularExpression directRe(
+            QStringLiteral("href=\"(https://[^\"]+\\.(?:sdkmod|zip))\""),
+            QRegularExpression::CaseInsensitiveOption);
+        auto it = directRe.globalMatch(html);
+        while (it.hasNext()) {
+            const QString url = it.next().captured(1);
+            if (url.contains(QStringLiteral("willow1-mod-manager"), Qt::CaseInsensitive)
+                || url.contains(QStringLiteral("willow2-mod-manager"), Qt::CaseInsensitive)) {
+                continue;
+            }
+            const QString fileName = QFileInfo(QUrl(url).path()).fileName();
+            emit modDownloadResolved(mod, url, fileName.isEmpty() ? QStringLiteral("mod.sdkmod") : fileName);
+            return;
+        }
+
+        // 2. Otherwise resolve the latest GitHub Release from the mod's GitHub releases link.
+        static const QRegularExpression ghRelRe(
+            QStringLiteral("href=\"https://github\\.com/([^/\"<>]+/[^/\"<>]+)/releases"),
+            QRegularExpression::CaseInsensitiveOption);
+        auto ghIt = ghRelRe.globalMatch(html);
+        while (ghIt.hasNext()) {
+            const QString repo = ghIt.next().captured(1);
+            if (repo.startsWith(QStringLiteral("bl-sdk/willow"), Qt::CaseInsensitive))
+                continue;
+            resolveGitHubReleaseAsset(repo, QString(), QStringLiteral("mod:%1").arg(mod.id));
+            return;
+        }
+
+        emit resolveError(mod.id, tr("No direct download link found on the BL-SDK page. Click Web to view manual install steps."));
+    });
 }
 
 void ModSources::fetchGameBanana(const QString &gameId, int gbGameId, const QString &query) {
@@ -232,7 +339,7 @@ void ModSources::fetchNexus(const QString &gameId, const QString &nexusDomain, c
             else if (gameId == QStringLiteral("bl2")
                      && (summary.contains(QStringLiteral("BLCMM"), Qt::CaseInsensitive)
                          || summary.contains(QStringLiteral("text mod"), Qt::CaseInsensitive)))
-                deps.append(QStringLiteral("sdk:bl2-text-mod-loader"));
+                deps.append(QStringLiteral("sdk:text-mod-loader"));
 
             mods.append(CatalogMod{
                 QStringLiteral("nx:%1:%2").arg(nexusDomain, modId),

@@ -44,11 +44,13 @@ public:
     static QList<CatalogMod> curatedSdkMods(const QString &gameId);
 
     // Browse & search live sources asynchronously.
+    void fetchSdkDb(const QString &gameId, const QString &query);
     void fetchGameBanana(const QString &gameId, int gbGameId, const QString &query);
     void fetchNexus(const QString &gameId, const QString &nexusDomain, const QString &apiKey, const QString &query);
 
     // Resolve download URLs asynchronously.
     void resolveGitHubReleaseAsset(const QString &repo, const QString &assetMatch, const QString &tag);
+    void resolveSdkDbDownload(const CatalogMod &mod);
     void resolveGameBananaDownload(const CatalogMod &mod);
     void resolveNexusDownload(const QString &nexusDomain, const QString &modId, const QString &apiKey, const CatalogMod &mod);
     void resolveNxmDownload(const NxmLink &link, const QString &apiKey);

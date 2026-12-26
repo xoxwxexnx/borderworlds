@@ -17,7 +17,9 @@ Backend::Backend(const QString &dataRoot, const QStringList &steamRoots, QObject
 
     connect(&m_sources, &ModSources::browseResultsReady, this,
             [this](const QString &source, const QList<CatalogMod> &mods) {
-                if (source == QStringLiteral("gamebanana"))
+                if (source == QStringLiteral("sdk-db"))
+                    m_sdkMods = mods;
+                else if (source == QStringLiteral("gamebanana"))
                     m_gbMods = mods;
                 else if (source == QStringLiteral("nexus"))
                     m_nxMods = mods;
@@ -110,6 +112,7 @@ void Backend::setActiveGameId(const QString &gameId) {
     if (m_activeGameId == gameId)
         return;
     m_activeGameId = gameId;
+    m_sdkMods.clear();
     m_gbMods.clear();
     m_nxMods.clear();
     emit activeGameChanged();
@@ -168,7 +171,7 @@ QVariantList Backend::browseMods() const {
     };
 
     if (m_browseSource == QStringLiteral("all") || m_browseSource == QStringLiteral("sdk-db"))
-        appendMatching(ModSources::curatedSdkMods(m_activeGameId));
+        appendMatching(m_sdkMods.isEmpty() ? ModSources::curatedSdkMods(m_activeGameId) : m_sdkMods);
     if (m_browseSource == QStringLiteral("all") || m_browseSource == QStringLiteral("gamebanana"))
         appendMatching(m_gbMods);
     if (m_browseSource == QStringLiteral("all") || m_browseSource == QStringLiteral("nexus"))
@@ -531,11 +534,9 @@ void Backend::installLocalArchive(const QString &archivePath, const QString &mod
 void Backend::refreshBrowse() {
     clearError();
     const auto g = currentGame();
-    if (m_browseSource == QStringLiteral("sdk-db")) {
-        emit browseModsChanged();
-        m_statusMessage = tr("Showing %1 SDK Mod DB.").arg(g.spec.shortName);
-        emit statusChanged();
-        return;
+    if (m_browseSource == QStringLiteral("sdk-db") || m_browseSource == QStringLiteral("all")) {
+        setBusy(true, tr("Fetching BL-SDK Mod DB for %1…").arg(g.spec.shortName));
+        m_sources.fetchSdkDb(m_activeGameId, m_searchQuery);
     }
 
     if (m_browseSource == QStringLiteral("gamebanana") || m_browseSource == QStringLiteral("all")) {
@@ -568,7 +569,7 @@ void Backend::installCatalogMod(const QString &catalogModId) {
         return false;
     };
 
-    if (!search(ModSources::curatedSdkMods(m_activeGameId)) && !search(m_gbMods) && !search(m_nxMods)) {
+    if (!search(m_sdkMods) && !search(ModSources::curatedSdkMods(m_activeGameId)) && !search(m_gbMods) && !search(m_nxMods)) {
         setError(tr("Mod not found in catalog."));
         return;
     }
@@ -622,14 +623,17 @@ void Backend::startSingleCatalogInstall(const QString &catalogModId) {
         return false;
     };
 
-    if (!search(ModSources::curatedSdkMods(m_activeGameId)) && !search(m_gbMods) && !search(m_nxMods)) {
+    if (!search(m_sdkMods) && !search(ModSources::curatedSdkMods(m_activeGameId)) && !search(m_gbMods) && !search(m_nxMods)) {
         setError(tr("Dependency '%1' not found in catalog.").arg(catalogModId));
         m_installQueue.clear();
         return;
     }
 
     m_pendingMods.insert(found.id, found);
-    if (found.githubRelease) {
+    if (found.source == QStringLiteral("sdk-db") && !found.githubRelease) {
+        setBusy(true, tr("Resolving BL-SDK download for %1…").arg(found.name));
+        m_sources.resolveSdkDbDownload(found);
+    } else if (found.githubRelease) {
         setBusy(true, tr("Resolving latest GitHub release for %1…").arg(found.name));
         m_sources.resolveGitHubReleaseAsset(found.downloadUrl, QString(), QStringLiteral("mod:%1").arg(found.id));
     } else if (found.source == QStringLiteral("gamebanana")) {
@@ -831,8 +835,8 @@ void Backend::finalizeModInstallFromDir(const QString &extractedDir, const Catal
     im.files = installedFiles;
     im.dependencies = mod.dependencies;
     if (kind == QStringLiteral("textmod") && gameId == QStringLiteral("bl2")
-        && !im.dependencies.contains(QStringLiteral("sdk:bl2-text-mod-loader"))) {
-        im.dependencies.append(QStringLiteral("sdk:bl2-text-mod-loader"));
+        && !im.dependencies.contains(QStringLiteral("sdk:text-mod-loader"))) {
+        im.dependencies.append(QStringLiteral("sdk:text-mod-loader"));
     }
     im.configPath = configPath;
     im.enabled = true;
