@@ -22,7 +22,6 @@ done
 LOG_FILE="${TMPDIR:-/tmp}/borderworlds-install.log"
 : > "$LOG_FILE"
 
-# Progress bar + timestamped log helpers
 progress() {
   local pct="$1"
   local label="$2"
@@ -54,6 +53,15 @@ run_logged() {
   fi
 }
 
+apt_update_soft() {
+  log "apt-get update"
+  # Third-party repos (e.g. expired Spotify/PPA keys) can make apt-get update
+  # exit non-zero even when distro repos are fine; warn instead of aborting.
+  if ! sudo apt-get update >> "$LOG_FILE" 2>&1; then
+    log "Warning: apt-get update reported a third-party repo issue; continuing with install."
+  fi
+}
+
 echo "Børderworlds Installer (log: $LOG_FILE)"
 echo "Target prefix: $PREFIX"
 echo ""
@@ -78,9 +86,9 @@ install_runtime_deps() {
     run_logged "pacman: qt6-base qt6-declarative qt6-svg unzip tar" \
       sudo pacman -S --needed --noconfirm qt6-base qt6-declarative qt6-svg unzip tar
   elif command -v apt-get >/dev/null 2>&1; then
-    run_logged "apt-get update" sudo apt-get update
+    apt_update_soft
     run_logged "apt-get: Qt6 runtime packages" \
-      sudo apt-get install -y libqt6core6 libqt6gui6 libqt6network6 libqt6qml6 libqt6quick6 libqt6quickcontrols2-6 libqt6dbus6 libqt6svg6 qml6-module-qtquick-controls qml6-module-qtquick-layouts unzip tar
+      sudo apt-get install -y qt6-base-dev qt6-declarative-dev qt6-svg-dev qml6-module-qtquick-controls qml6-module-qtquick-layouts qml6-module-qtquick-templates unzip tar
   elif command -v dnf >/dev/null 2>&1; then
     run_logged "dnf: Qt6 runtime packages" \
       sudo dnf install -y qt6-qtbase qt6-qtdeclarative qt6-qtsvg unzip tar
@@ -93,7 +101,7 @@ install_runtime_deps() {
 }
 
 install_build_deps() {
-  if command -v cmake >/dev/null 2>&1 && command -v g++ >/dev/null 2>&1; then
+  if command -v cmake >/dev/null 2>&1 && command -v g++ >/dev/null 2>&1 && command -v git >/dev/null 2>&1; then
     if [ -d /usr/lib/cmake/Qt6Quick ] || [ -d /usr/lib64/cmake/Qt6Quick ] || [ -d /usr/lib/x86_64-linux-gnu/cmake/Qt6Quick ]; then
       log "Qt6 & CMake build dependencies already present."
       return 0
@@ -101,19 +109,33 @@ install_build_deps() {
   fi
   log "Installing Qt6 & CMake build dependencies..."
   if command -v pacman >/dev/null 2>&1; then
-    run_logged "pacman: base-devel cmake qt6" \
-      sudo pacman -S --needed --noconfirm base-devel cmake qt6-base qt6-declarative qt6-svg unzip tar
+    run_logged "pacman: base-devel cmake git qt6" \
+      sudo pacman -S --needed --noconfirm base-devel cmake git qt6-base qt6-declarative qt6-svg unzip tar
   elif command -v apt-get >/dev/null 2>&1; then
-    run_logged "apt-get update" sudo apt-get update
-    run_logged "apt-get: build-essential cmake qt6-dev" \
-      sudo apt-get install -y build-essential cmake qt6-base-dev qt6-declarative-dev qt6-svg-dev qml6-module-qtquick-controls qml6-module-qtquick-layouts unzip tar
+    apt_update_soft
+    run_logged "apt-get: build-essential cmake git qt6-dev" \
+      sudo apt-get install -y build-essential cmake git qt6-base-dev qt6-declarative-dev qt6-svg-dev qml6-module-qtquick-controls qml6-module-qtquick-layouts qml6-module-qtquick-templates unzip tar
   elif command -v dnf >/dev/null 2>&1; then
-    run_logged "dnf: gcc-c++ cmake qt6-devel" \
-      sudo dnf install -y gcc-c++ cmake qt6-qtbase-devel qt6-qtdeclarative-devel qt6-qtsvg-devel unzip tar
+    run_logged "dnf: gcc-c++ cmake git qt6-devel" \
+      sudo dnf install -y gcc-c++ cmake git qt6-qtbase-devel qt6-qtdeclarative-devel qt6-qtsvg-devel unzip tar
   elif command -v zypper >/dev/null 2>&1; then
-    run_logged "zypper: gcc-c++ cmake qt6-devel" \
-      sudo zypper install -y gcc-c++ cmake qt6-base-devel qt6-declarative-devel qt6-svg-devel unzip tar
+    run_logged "zypper: gcc-c++ cmake git qt6-devel" \
+      sudo zypper install -y gcc-c++ cmake git qt6-base-devel qt6-declarative-devel qt6-svg-devel unzip tar
   fi
+}
+
+binary_is_compatible() {
+  local bin="$1"
+  if ldd "$bin" 2>&1 | grep -qE "not found|version \`"; then
+    return 1
+  fi
+  # Verify Qt/glibc symbol binding cleanly offscreen.
+  if ! QT_QPA_PLATFORM=offscreen timeout 3s "$bin" --version >/dev/null 2>&1; then
+    if ldd -r "$bin" 2>&1 | grep -qE "undefined symbol|not found|version \`"; then
+      return 1
+    fi
+  fi
+  return 0
 }
 
 TMP_WORK="$(mktemp -d)"
@@ -133,17 +155,22 @@ if [ "$FROM_SOURCE" -eq 0 ] && [ "$ARCH" = "x86_64" ]; then
   progress 45 "Downloading precompiled Børderworlds release"
   log "GET $RELEASE_URL"
   if curl -fL --progress-bar "$RELEASE_URL" -o "$ARCHIVE"; then
-    progress 70 "Extracting release archive"
+    progress 70 "Extracting & verifying release binary"
     run_logged "Extracting tarball into $TMP_WORK/stage" mkdir -p "$TMP_WORK/stage"
     run_logged "tar -xzf borderworlds-linux-x86_64.tar.gz" tar -xzf "$ARCHIVE" -C "$TMP_WORK/stage"
 
-    progress 85 "Installing binary, desktop entry, and icon"
-    mkdir -p "$PREFIX/bin" "$PREFIX/share/applications" "$PREFIX/share/icons/hicolor/scalable/apps" "$PREFIX/share/licenses/borderworlds"
-    run_logged "Installing $PREFIX/bin/borderworlds" install -m 755 "$TMP_WORK/stage/bin/borderworlds" "$PREFIX/bin/borderworlds"
-    run_logged "Installing desktop entry" install -m 644 "$TMP_WORK/stage/share/applications/borderworlds.desktop" "$PREFIX/share/applications/borderworlds.desktop"
-    run_logged "Installing icon" install -m 644 "$TMP_WORK/stage/share/icons/hicolor/scalable/apps/borderworlds.svg" "$PREFIX/share/icons/hicolor/scalable/apps/borderworlds.svg"
-    if [ -f "$TMP_WORK/stage/share/licenses/borderworlds/LICENSE" ]; then
-      run_logged "Installing LICENSE" install -m 644 "$TMP_WORK/stage/share/licenses/borderworlds/LICENSE" "$PREFIX/share/licenses/borderworlds/LICENSE"
+    if binary_is_compatible "$TMP_WORK/stage/bin/borderworlds"; then
+      progress 85 "Installing binary, desktop entry, and icon"
+      mkdir -p "$PREFIX/bin" "$PREFIX/share/applications" "$PREFIX/share/icons/hicolor/scalable/apps" "$PREFIX/share/licenses/borderworlds"
+      run_logged "Installing $PREFIX/bin/borderworlds" install -m 755 "$TMP_WORK/stage/bin/borderworlds" "$PREFIX/bin/borderworlds"
+      run_logged "Installing desktop entry" install -m 644 "$TMP_WORK/stage/share/applications/borderworlds.desktop" "$PREFIX/share/applications/borderworlds.desktop"
+      run_logged "Installing icon" install -m 644 "$TMP_WORK/stage/share/icons/hicolor/scalable/apps/borderworlds.svg" "$PREFIX/share/icons/hicolor/scalable/apps/borderworlds.svg"
+      if [ -f "$TMP_WORK/stage/share/licenses/borderworlds/LICENSE" ]; then
+        run_logged "Installing LICENSE" install -m 644 "$TMP_WORK/stage/share/licenses/borderworlds/LICENSE" "$PREFIX/share/licenses/borderworlds/LICENSE"
+      fi
+    else
+      log "Prebuilt binary targets a newer Qt6/glibc than this distro; building natively from source instead."
+      FROM_SOURCE=1
     fi
   else
     log "Prebuilt release not reachable; falling back to building from source."
@@ -152,7 +179,7 @@ if [ "$FROM_SOURCE" -eq 0 ] && [ "$ARCH" = "x86_64" ]; then
 fi
 
 if [ "$FROM_SOURCE" -eq 1 ] || [ "$ARCH" != "x86_64" ]; then
-  progress 25 "Checking build dependencies"
+  progress 30 "Checking build dependencies"
   if [ "$SKIP_DEPS" -eq 0 ]; then
     install_build_deps
   fi
@@ -162,15 +189,15 @@ if [ "$FROM_SOURCE" -eq 1 ] || [ "$ARCH" != "x86_64" ]; then
     SRC_DIR="$(pwd)"
     log "Building from local checkout: $SRC_DIR"
   else
-    progress 40 "Cloning repository"
+    progress 45 "Cloning repository"
     SRC_DIR="$TMP_WORK/src"
     run_logged "git clone https://github.com/${REPO}.git" git clone --depth 1 "https://github.com/${REPO}.git" "$SRC_DIR"
   fi
 
-  progress 55 "Configuring CMake"
+  progress 60 "Configuring CMake"
   run_logged "cmake -B build -DCMAKE_BUILD_TYPE=Release" cmake -S "$SRC_DIR" -B "$SRC_DIR/build" -DCMAKE_BUILD_TYPE=Release
 
-  progress 70 "Compiling Børderworlds"
+  progress 75 "Compiling Børderworlds"
   run_logged "cmake --build build -j$(nproc)" cmake --build "$SRC_DIR/build" -j"$(nproc)"
 
   progress 85 "Installing to $PREFIX"
