@@ -42,6 +42,11 @@ class Backend : public QObject {
     Q_PROPERTY(QString configFileName READ configFileName NOTIFY configChanged)
     Q_PROPERTY(QString configText READ configText NOTIFY configChanged)
 
+    Q_PROPERTY(QString appVersion READ appVersion CONSTANT)
+    Q_PROPERTY(bool updateAvailable READ updateAvailable NOTIFY updateChanged)
+    Q_PROPERTY(QString latestVersion READ latestVersion NOTIFY updateChanged)
+    Q_PROPERTY(QString updateUrl READ updateUrl NOTIFY updateChanged)
+
 public:
     explicit Backend(const QString &dataRoot = {}, const QStringList &steamRoots = {}, QObject *parent = nullptr);
 
@@ -79,11 +84,20 @@ public:
     QString configFileName() const { return m_configFileName; }
     QString configText() const { return m_configText; }
 
+    QString appVersion() const;
+    bool updateAvailable() const { return m_updateAvailable; }
+    QString latestVersion() const { return m_latestVersion; }
+    QString updateUrl() const { return m_updateUrl; }
+
     // Core actions
     Q_INVOKABLE void rescanGames();
     Q_INVOKABLE void setCustomGamePath(const QString &gameId, const QString &path);
     Q_INVOKABLE void installSdk();
     Q_INVOKABLE void installOpenBlcmm();
+    Q_INVOKABLE void applyDllOverride();
+    Q_INVOKABLE void installVcRuntime();
+    Q_INVOKABLE void checkForUpdates();
+    Q_INVOKABLE void installAppUpdate();
     Q_INVOKABLE void launchGame();
     Q_INVOKABLE void copyLaunchOptions();
 
@@ -127,6 +141,7 @@ signals:
     void settingsChanged();
     void compatibilityChanged();
     void configChanged();
+    void updateChanged();
 
 private:
     mutable ProfileManager m_profiles;
@@ -153,7 +168,12 @@ private:
     QString m_configFileName;
     QString m_configText;
 
+    bool m_updateAvailable = false;
+    QString m_latestVersion;
+    QString m_updateUrl;
+
     DetectedGame currentGame() const;
+    void runVcRedistInPrefix(const QString &installerPath, const QString &gameId);
     void processNextQueuedInstall();
     void startSingleCatalogInstall(const QString &catalogModId);
     void setBusy(bool busy, const QString &status = {});

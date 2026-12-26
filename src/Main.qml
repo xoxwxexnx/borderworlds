@@ -207,7 +207,7 @@ ApplicationWindow {
                             { idx: 2, label: qsTr("Profiles & Saves"), key: "3", badge: "", alert: false },
                             { idx: 3, label: qsTr("Binaries & Checks"), key: "4", badge: backend.compatibilityErrorCount > 0 ? String(backend.compatibilityErrorCount) : "", alert: backend.compatibilityErrorCount > 0 },
                             { idx: 4, label: qsTr("Config Editor"), key: "5", badge: "", alert: false },
-                            { idx: 5, label: qsTr("Settings"), key: "6", badge: "", alert: false }
+                            { idx: 5, label: qsTr("Settings"), key: "6", badge: backend.updateAvailable ? "!" : "", alert: backend.updateAvailable }
                         ]
                         delegate: Rectangle {
                             id: navItem
@@ -404,6 +404,21 @@ ApplicationWindow {
                         }
 
                         Item { Layout.fillWidth: true }
+
+                        Button {
+                            visible: backend.updateAvailable
+                            highlighted: true
+                            enabled: !backend.busy
+                            Material.roundedScale: theme.radius
+                            onClicked: backend.installAppUpdate()
+                            contentItem: Label {
+                                text: qsTr("Update to %1").arg(backend.latestVersion)
+                                color: theme.accentForeground
+                                horizontalAlignment: Text.AlignHCenter
+                                verticalAlignment: Text.AlignVCenter
+                                font.bold: true
+                            }
+                        }
 
                         Button {
                             text: qsTr("Settings")
@@ -1012,6 +1027,13 @@ ApplicationWindow {
                                                 Material.roundedScale: theme.radius
                                                 onClicked: backend.copyLaunchOptions()
                                             }
+                                            Button {
+                                                visible: !backend.activeGame.vcRuntimeInstalled
+                                                enabled: !backend.busy
+                                                text: qsTr("Install VC++ 2022")
+                                                Material.roundedScale: theme.radius
+                                                onClicked: backend.installVcRuntime()
+                                            }
                                         }
 
                                         Label {
@@ -1169,6 +1191,63 @@ ApplicationWindow {
                                     text: qsTr("Settings")
                                     font.pixelSize: 24
                                     font.bold: true
+                                }
+
+                                // Updates Card
+                                Rectangle {
+                                    Layout.fillWidth: true
+                                    implicitHeight: updCol.implicitHeight + 28
+                                    radius: Math.min(6, theme.radius)
+                                    color: theme.colors.lighter_background || theme.background
+                                    border.color: backend.updateAvailable ? theme.accent : (theme.colors.selection || "transparent")
+
+                                    ColumnLayout {
+                                        id: updCol
+                                        anchors.fill: parent
+                                        anchors.margins: 14
+                                        spacing: 8
+
+                                        RowLayout {
+                                            Layout.fillWidth: true
+                                            Label {
+                                                Layout.fillWidth: true
+                                                text: qsTr("Børderworlds Updates (v%1)").arg(backend.appVersion)
+                                                font.bold: true
+                                                font.pixelSize: 16
+                                            }
+                                            Label {
+                                                text: backend.updateAvailable
+                                                    ? qsTr("New version: %1").arg(backend.latestVersion)
+                                                    : qsTr("Up to date")
+                                                color: backend.updateAvailable
+                                                    ? theme.accent
+                                                    : (theme.colors.green || theme.foreground)
+                                            }
+                                        }
+
+                                        RowLayout {
+                                            spacing: 8
+                                            Button {
+                                                text: qsTr("Check for Updates")
+                                                enabled: !backend.busy
+                                                Material.roundedScale: theme.radius
+                                                onClicked: backend.checkForUpdates()
+                                            }
+                                            Button {
+                                                visible: backend.updateAvailable
+                                                highlighted: true
+                                                enabled: !backend.busy
+                                                Material.roundedScale: theme.radius
+                                                onClicked: backend.installAppUpdate()
+                                                contentItem: Label {
+                                                    text: qsTr("Install Update (%1)").arg(backend.latestVersion)
+                                                    color: theme.accentForeground
+                                                    horizontalAlignment: Text.AlignHCenter
+                                                    verticalAlignment: Text.AlignVCenter
+                                                }
+                                            }
+                                        }
+                                    }
                                 }
 
                                 // Automation & Safety Card

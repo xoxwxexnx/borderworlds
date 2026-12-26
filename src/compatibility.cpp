@@ -86,10 +86,51 @@ QList<CompatibilityIssue> CompatibilityChecker::evaluate(
         issues.append({
             QStringLiteral("ok"),
             QStringLiteral("PythonSDK detected (%1)").arg(game.spec.shortName),
-            QStringLiteral("Remember to set Steam launch options: %1").arg(game.launchOptions()),
+            QStringLiteral("Steam launch options: %1").arg(game.launchOptions()),
             QString(),
             QString(),
         });
+    }
+
+    // 1b. Proton DLL override check in user.reg (ensures SDK actually injects!)
+    if (!game.prefixPath.isEmpty() && game.sdkInstalled) {
+        if (!game.dllOverrideSet) {
+            issues.append({
+                QStringLiteral("error"),
+                QStringLiteral("Proton DLL override missing (%1)").arg(game.spec.dllName),
+                QStringLiteral("Wine/Proton ignores %1.dll unless overridden in user.reg or Steam Launch Options. Click Fix to inject it directly into the Proton prefix.")
+                    .arg(game.spec.dllName),
+                QStringLiteral("fix_dll_override"),
+                QStringLiteral("Apply DLL Override"),
+            });
+        } else {
+            issues.append({
+                QStringLiteral("ok"),
+                QStringLiteral("Proton DLL override active (%1=native,builtin)").arg(game.spec.dllName),
+                QStringLiteral("Configured directly in Proton prefix user.reg."),
+                QString(),
+                QString(),
+            });
+        }
+
+        // 1c. Visual C++ 2022 Runtime check (required by PythonSDK 3.x / Python 3.14)
+        if (!game.vcRuntimeInstalled) {
+            issues.append({
+                QStringLiteral("error"),
+                QStringLiteral("Visual C++ 2022 Runtime missing in Proton prefix"),
+                QStringLiteral("PythonSDK requires Microsoft VC++ 2022 (vcrun2022) to inject the in-game MODS menu. Wine's builtin stub is currently active."),
+                QStringLiteral("install_vcrun"),
+                QStringLiteral("Install VC++ 2022"),
+            });
+        } else {
+            issues.append({
+                QStringLiteral("ok"),
+                QStringLiteral("Visual C++ 2022 Runtime verified"),
+                QStringLiteral("Microsoft vcruntime140.dll is installed in the Proton prefix."),
+                QString(),
+                QString(),
+            });
+        }
     }
 
     // 2. Text Mod Loader dependency check for BL2 text mods

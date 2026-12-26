@@ -540,6 +540,21 @@ void ModSources::resolveNxmDownload(const NxmLink &link, const QString &apiKey) 
     });
 }
 
+void ModSources::checkAppUpdate(const QString &repo) {
+    const QUrl url(QStringLiteral("https://api.github.com/repos/%1/releases/latest").arg(repo));
+    auto *reply = m_nam.get(makeRequest(url));
+    connect(reply, &QNetworkReply::finished, this, [this, reply]() {
+        reply->deleteLater();
+        if (reply->error() != QNetworkReply::NoError)
+            return;
+        const auto obj = QJsonDocument::fromJson(reply->readAll()).object();
+        const QString tag = obj.value(QStringLiteral("tag_name")).toString().trimmed();
+        const QString htmlUrl = obj.value(QStringLiteral("html_url")).toString().trimmed();
+        if (!tag.isEmpty())
+            emit appUpdateChecked(tag, htmlUrl);
+    });
+}
+
 void ModSources::downloadFile(const QString &urlStr, const QString &destPath, const QString &tag) {
     QDir().mkpath(QFileInfo(destPath).absolutePath());
     auto *file = new QFile(destPath);

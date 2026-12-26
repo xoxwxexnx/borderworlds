@@ -8,12 +8,32 @@
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QProcess>
+#include <QProcessEnvironment>
 #include <QSaveFile>
 #include <QTemporaryDir>
+#include <QTimer>
 #include <QUrl>
+#include <QVersionNumber>
 
 Backend::Backend(const QString &dataRoot, const QStringList &steamRoots, QObject *parent)
     : QObject(parent), m_profiles(dataRoot), m_sources(this), m_steamRoots(steamRoots) {
+
+    connect(&m_sources, &ModSources::appUpdateChecked, this,
+            [this](const QString &latestTag, const QString &releaseUrl) {
+                QString cleanLatest = latestTag;
+                if (cleanLatest.startsWith('v', Qt::CaseInsensitive))
+                    cleanLatest.remove(0, 1);
+                const auto curVer = QVersionNumber::fromString(appVersion());
+                const auto newVer = QVersionNumber::fromString(cleanLatest);
+                m_latestVersion = latestTag;
+                m_updateUrl = releaseUrl;
+                m_updateAvailable = (!newVer.isNull() && !curVer.isNull() && newVer > curVer);
+                emit updateChanged();
+                if (m_updateAvailable) {
+                    m_statusMessage = tr("Update available: Børderworlds %1").arg(latestTag);
+                    emit statusChanged();
+                }
+            });
 
     connect(&m_sources, &ModSources::browseResultsReady, this,
             [this](const QString &source, const QList<CatalogMod> &mods) {
@@ -80,6 +100,8 @@ Backend::Backend(const QString &dataRoot, const QStringList &steamRoots, QObject
                     extractAndFinishSdk(localPath, tag.mid(4));
                 } else if (tag == QStringLiteral("tool:openblcmm")) {
                     extractAndFinishOpenBlcmm(localPath);
+                } else if (tag.startsWith(QStringLiteral("vcrun:"))) {
+                    runVcRedistInPrefix(localPath, tag.mid(6));
                 } else if (tag.startsWith(QStringLiteral("mod:"))) {
                     const QString modId = tag.mid(4);
                     const CatalogMod mod = m_pendingMods.take(modId);
@@ -91,6 +113,16 @@ Backend::Backend(const QString &dataRoot, const QStringList &steamRoots, QObject
 
     rescanGames();
     loadGameIniConfig();
+
+    // Non-blocking background update check shortly after startup (skipped in unit tests).
+    if (m_steamRoots.isEmpty()) {
+        QTimer::singleShot(1500, this, &Backend::checkForUpdates);
+    }
+}
+
+QString Backend::appVersion() const {
+    const QString v = QCoreApplication::applicationVersion();
+    return v.isEmpty() ? QStringLiteral("0.3.0") : v;
 }
 
 DetectedGame Backend::currentGame() const {
@@ -398,8 +430,15 @@ void Backend::extractAndFinishSdk(const QString &archivePath, const QString &gam
                     setError(tr("Failed to extract SDK: %1").arg(stderrText));
                     return;
                 }
+                // Automatically write the Proton DLL override into user.reg so the SDK injects.
+                for (const auto &g : m_games) {
+                    if (g.spec.id == spec.id && !g.prefixPath.isEmpty()) {
+                        GameDetector::ensureDllOverrideInPrefix(g.prefixPath, spec.dllName);
+                        break;
+                    }
+                }
                 rescanGames();
-                setBusy(false, tr("PythonSDK installed for %1. Set Steam launch options to enable it.").arg(spec.shortName));
+                setBusy(false, tr("PythonSDK installed & DLL override applied for %1.").arg(spec.shortName));
                 processNextQueuedInstall();
             });
     proc->start(QStringLiteral("unzip"), {QStringLiteral("-o"), archivePath, QStringLiteral("-d"), installPath});
@@ -426,12 +465,112 @@ void Backend::extractAndFinishOpenBlcmm(const QString &archivePath) {
     proc->start(QStringLiteral("tar"), {QStringLiteral("-xzf"), archivePath, QStringLiteral("-C"), dest});
 }
 
+void Backend::applyDllOverride() {
+    clearError();
+    const auto g = currentGame();
+    if (g.prefixPath.isEmpty()) {
+        setError(tr("Proton prefix not found yet. Launch %1 once in Steam first.").arg(g.spec.shortName));
+        return;
+    }
+    QString err;
+    if (!GameDetector::ensureDllOverrideInPrefix(g.prefixPath, g.spec.dllName, &err)) {
+        setError(err);
+        return;
+    }
+    rescanGames();
+    m_statusMessage = tr("Applied %1=native,builtin in Proton prefix user.reg.").arg(g.spec.dllName);
+    emit statusChanged();
+}
+
+void Backend::installVcRuntime() {
+    clearError();
+    const auto g = currentGame();
+    if (g.prefixPath.isEmpty()) {
+        setError(tr("Proton prefix not found yet. Launch %1 once in Steam first.").arg(g.spec.shortName));
+        return;
+    }
+    const QString url = g.spec.is64Bit
+        ? QStringLiteral("https://aka.ms/vs/17/release/vc_redist.x64.exe")
+        : QStringLiteral("https://aka.ms/vs/17/release/vc_redist.x86.exe");
+    const QString fileName = g.spec.is64Bit
+        ? QStringLiteral("vc_redist.x64.exe")
+        : QStringLiteral("vc_redist.x86.exe");
+    const QString dest = QDir(m_profiles.dataRoot()).filePath(QStringLiteral("downloads/") + fileName);
+    setBusy(true, tr("Downloading Microsoft VC++ 2022 Redistributable…"));
+    m_sources.downloadFile(url, dest, QStringLiteral("vcrun:%1").arg(g.spec.id));
+}
+
+void Backend::runVcRedistInPrefix(const QString &installerPath, const QString &gameId) {
+    DetectedGame target;
+    for (const auto &g : m_games) {
+        if (g.spec.id == gameId)
+            target = g;
+    }
+    const QString wineBin = GameDetector::findProtonWine(m_steamRoots);
+    if (wineBin.isEmpty() || target.prefixPath.isEmpty()) {
+        setBusy(false);
+        setError(tr("Could not locate Proton Wine binary to run VC++ 2022 installer."));
+        return;
+    }
+
+    setBusy(true, tr("Installing VC++ 2022 into %1 Proton prefix…").arg(target.spec.shortName));
+    auto *proc = new QProcess(this);
+    QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+    env.insert(QStringLiteral("WINEPREFIX"), target.prefixPath);
+    env.insert(QStringLiteral("WINEDLLOVERRIDES"), QStringLiteral("mscoree,mshtml="));
+    proc->setProcessEnvironment(env);
+
+    connect(proc, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished), this,
+            [this, proc, target](int code, QProcess::ExitStatus status) {
+                proc->deleteLater();
+                // vc_redist returns 0 (installed) or 1638 (newer version already installed) or 3010 (reboot requested).
+                if (status != QProcess::NormalExit || (code != 0 && code != 1638 && code != 3010)) {
+                    setBusy(false);
+                    setError(tr("VC++ 2022 installer exited with code %1.").arg(code));
+                    return;
+                }
+                GameDetector::ensureDllOverrideInPrefix(target.prefixPath, target.spec.dllName);
+                rescanGames();
+                setBusy(false, tr("VC++ 2022 Runtime installed into %1 Proton prefix!").arg(target.spec.shortName));
+            });
+    proc->start(wineBin, {installerPath, QStringLiteral("/install"), QStringLiteral("/quiet"), QStringLiteral("/norestart")});
+}
+
+void Backend::checkForUpdates() {
+    m_sources.checkAppUpdate(QStringLiteral("xoxwxexnx/borderworlds"));
+}
+
+void Backend::installAppUpdate() {
+    clearError();
+    setBusy(true, tr("Updating Børderworlds to %1…").arg(m_latestVersion));
+    auto *proc = new QProcess(this);
+    connect(proc, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished), this,
+            [this, proc](int code, QProcess::ExitStatus status) {
+                const QString stderrText = QString::fromUtf8(proc->readAllStandardError());
+                proc->deleteLater();
+                if (status != QProcess::NormalExit || code != 0) {
+                    setBusy(false);
+                    setError(tr("Update failed: %1").arg(stderrText.trimmed()));
+                    return;
+                }
+                m_updateAvailable = false;
+                emit updateChanged();
+                setBusy(false, tr("Updated to %1! Restart Børderworlds to use the new version.").arg(m_latestVersion));
+            });
+    proc->start(QStringLiteral("bash"), {
+        QStringLiteral("-c"),
+        QStringLiteral("curl -fsSL https://raw.githubusercontent.com/xoxwxexnx/borderworlds/master/install.sh | bash -s -- --skip-deps"),
+    });
+}
+
 void Backend::launchGame() {
     const auto g = currentGame();
     if (!g.installed) {
         setError(tr("%1 is not installed.").arg(g.spec.displayName));
         return;
     }
+    if (g.sdkInstalled && !g.prefixPath.isEmpty())
+        GameDetector::ensureDllOverrideInPrefix(g.prefixPath, g.spec.dllName);
     QString err;
     if (!m_profiles.applyModActivation(m_activeGameId, g.sdkModsPath(), &err)) {
         setError(err);
@@ -650,6 +789,10 @@ void Backend::applyCompatibilityFix(const QString &fixAction) {
         installSdk();
     } else if (fixAction == QStringLiteral("install_openblcmm")) {
         installOpenBlcmm();
+    } else if (fixAction == QStringLiteral("fix_dll_override")) {
+        applyDllOverride();
+    } else if (fixAction == QStringLiteral("install_vcrun")) {
+        installVcRuntime();
     } else if (fixAction.startsWith(QStringLiteral("install_dep:"))) {
         installCatalogMod(fixAction.mid(12));
     } else if (fixAction.startsWith(QStringLiteral("enable_dep:"))) {

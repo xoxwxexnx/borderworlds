@@ -18,7 +18,7 @@ int main(int argc, char *argv[]) {
     QGuiApplication app(argc, argv);
     app.setApplicationName("borderworlds");
     app.setApplicationDisplayName("Børderworlds");
-    app.setApplicationVersion("0.2.0");
+    app.setApplicationVersion("0.3.0");
 
     app.setDesktopFileName("borderworlds");
     app.setWindowIcon(QIcon::fromTheme("borderworlds", QIcon(":/borderworlds.svg")));

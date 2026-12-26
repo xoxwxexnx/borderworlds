@@ -14,6 +14,8 @@ struct GameSpec {
     QString sdkRepo;         // "bl-sdk/willow2-mod-manager" or "bl-sdk/willow1-mod-manager"
     QString sdkAssetName;    // "willow2-sdk.zip", "bl1-enhanced-sdk.zip", "bl1-sdk.zip"
     QString dllOverride;     // "ddraw=n,b", "dinput8=n,b", "dsound=n,b"
+    QString dllName;         // "ddraw", "dinput8", "dsound"
+    bool is64Bit = false;    // true for BL1 Enhanced (Win64), false for BL2 & BL1 Classic (Win32)
     QString exeRelPath;      // expected Windows .exe relative to installPath
     QString sdkDllRelPath;   // relative path inside game dir where DLL lands
     QString sdkModsRelPath;  // relative path to sdk_mods folder
@@ -34,6 +36,8 @@ struct DetectedGame {
     bool windowsVersion = false;
     bool nativeLinuxBuild = false;
     bool sdkInstalled = false;
+    bool dllOverrideSet = false;
+    bool vcRuntimeInstalled = false;
 
     QString launchOptions() const;
     QString sdkModsPath() const;
@@ -61,6 +65,10 @@ public:
         const QStringList &libraries = {});
 
     static bool isSdkInstalled(const GameSpec &spec, const QString &installPath);
+    static bool isDllOverrideSet(const QString &prefixPath, const QString &dllName);
+    static bool ensureDllOverrideInPrefix(const QString &prefixPath, const QString &dllName, QString *errorOut = nullptr);
+    static bool isVcRuntimeInstalled(const QString &prefixPath, bool is64Bit);
+    static QString findProtonWine(const QStringList &steamRoots = {});
     static QString readConsoleKey(const QString &iniPath);
     static bool writeConsoleKey(const QString &iniPath, const QString &keyName, QString *errorOut = nullptr);
 };

@@ -58,7 +58,11 @@ public:
     // Download a file to destPath with live progress.
     void downloadFile(const QString &url, const QString &destPath, const QString &tag);
 
+    // Check for newer Børderworlds GitHub release.
+    void checkAppUpdate(const QString &repo);
+
 signals:
+    void appUpdateChecked(const QString &latestTag, const QString &releaseUrl);
     void browseResultsReady(const QString &source, const QList<CatalogMod> &mods);
     void browseError(const QString &source, const QString &error);
 

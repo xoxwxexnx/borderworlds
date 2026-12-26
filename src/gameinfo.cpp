@@ -9,7 +9,7 @@
 #include <QTextStream>
 
 QString DetectedGame::launchOptions() const {
-    return QStringLiteral("WINEDLLOVERRIDES=\"%1\" %command%").arg(spec.dllOverride);
+    return QStringLiteral("WINEDLLOVERRIDES=\"%1\" %command% -pf_tricks=vcrun2022").arg(spec.dllOverride);
 }
 
 QString DetectedGame::sdkModsPath() const {
@@ -38,6 +38,8 @@ QVariantMap DetectedGame::toVariantMap() const {
         {QStringLiteral("windowsVersion"), windowsVersion},
         {QStringLiteral("nativeLinuxBuild"), nativeLinuxBuild},
         {QStringLiteral("sdkInstalled"), sdkInstalled},
+        {QStringLiteral("dllOverrideSet"), dllOverrideSet},
+        {QStringLiteral("vcRuntimeInstalled"), vcRuntimeInstalled},
         {QStringLiteral("launchOptions"), launchOptions()},
         {QStringLiteral("nexusDomain"), spec.nexusDomain},
         {QStringLiteral("gameBananaId"), spec.gameBananaId},
@@ -56,6 +58,8 @@ QList<GameSpec> GameDetector::allSpecs() {
             QStringLiteral("bl-sdk/willow2-mod-manager"),
             QStringLiteral("willow2-sdk.zip"),
             QStringLiteral("ddraw=n,b"),
+            QStringLiteral("ddraw"),
+            false,
             QStringLiteral("Binaries/Win32/Borderlands2.exe"),
             QStringLiteral("Binaries/Win32/ddraw.dll"),
             QStringLiteral("sdk_mods"),
@@ -74,6 +78,8 @@ QList<GameSpec> GameDetector::allSpecs() {
             QStringLiteral("bl-sdk/willow1-mod-manager"),
             QStringLiteral("bl1-enhanced-sdk.zip"),
             QStringLiteral("dinput8=n,b"),
+            QStringLiteral("dinput8"),
+            true,
             QStringLiteral("Binaries/Win64/BorderlandsGOTY.exe"),
             QStringLiteral("Binaries/Win64/dinput8.dll"),
             QStringLiteral("sdk_mods"),
@@ -92,6 +98,8 @@ QList<GameSpec> GameDetector::allSpecs() {
             QStringLiteral("bl-sdk/willow1-mod-manager"),
             QStringLiteral("bl1-sdk.zip"),
             QStringLiteral("dsound=n,b"),
+            QStringLiteral("dsound"),
+            false,
             QStringLiteral("Binaries/Borderlands.exe"),
             QStringLiteral("Binaries/dsound.dll"),
             QStringLiteral("sdk_mods"),
@@ -246,6 +254,11 @@ DetectedGame GameDetector::detectOne(
         info.sdkInstalled = isSdkInstalled(spec, info.installPath);
     }
 
+    if (!info.prefixPath.isEmpty()) {
+        info.dllOverrideSet = isDllOverrideSet(info.prefixPath, spec.dllName);
+        info.vcRuntimeInstalled = isVcRuntimeInstalled(info.prefixPath, spec.is64Bit);
+    }
+
     return info;
 }
 
@@ -257,6 +270,137 @@ QList<DetectedGame> GameDetector::detectAll(
     for (const auto &spec : allSpecs())
         result.append(detectOne(spec, customPaths.value(spec.id), libs));
     return result;
+}
+
+bool GameDetector::isDllOverrideSet(const QString &prefixPath, const QString &dllName) {
+    if (prefixPath.isEmpty() || dllName.isEmpty())
+        return false;
+    QFile file(QDir(prefixPath).filePath(QStringLiteral("user.reg")));
+    if (!file.open(QIODevice::ReadOnly | QIODevice::Text))
+        return false;
+
+    bool inSection = false;
+    const QString keyPrefix = QStringLiteral("\"%1\"=").arg(dllName.toLower());
+    QTextStream in(&file);
+    while (!in.atEnd()) {
+        const QString trimmed = in.readLine().trimmed();
+        if (trimmed.startsWith('[')) {
+            inSection = trimmed.startsWith(QStringLiteral("[Software\\\\Wine\\\\DllOverrides]"), Qt::CaseInsensitive);
+            continue;
+        }
+        if (inSection && trimmed.toLower().startsWith(keyPrefix) && trimmed.contains(QStringLiteral("native"), Qt::CaseInsensitive))
+            return true;
+    }
+    return false;
+}
+
+bool GameDetector::ensureDllOverrideInPrefix(const QString &prefixPath, const QString &dllName, QString *errorOut) {
+    if (prefixPath.isEmpty() || dllName.isEmpty()) {
+        if (errorOut)
+            *errorOut = QStringLiteral("Proton prefix not found.");
+        return false;
+    }
+    const QString regPath = QDir(prefixPath).filePath(QStringLiteral("user.reg"));
+    QFile inFile(regPath);
+    if (!inFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        if (errorOut)
+            *errorOut = QStringLiteral("Could not open Proton user.reg: %1").arg(inFile.errorString());
+        return false;
+    }
+
+    QStringList lines;
+    QTextStream in(&inFile);
+    while (!in.atEnd())
+        lines.append(in.readLine());
+    inFile.close();
+
+    const QString entry = QStringLiteral("\"%1\"=\"native,builtin\"").arg(dllName);
+    const QString keyPrefix = QStringLiteral("\"%1\"=").arg(dllName.toLower());
+
+    bool inSection = false;
+    bool updated = false;
+    int insertIdx = -1;
+
+    for (int i = 0; i < lines.size(); ++i) {
+        const QString trimmed = lines[i].trimmed();
+        if (trimmed.startsWith('[')) {
+            if (inSection && !updated)
+                insertIdx = i;
+            inSection = trimmed.startsWith(QStringLiteral("[Software\\\\Wine\\\\DllOverrides]"), Qt::CaseInsensitive);
+            continue;
+        }
+        if (inSection && trimmed.toLower().startsWith(keyPrefix)) {
+            lines[i] = entry;
+            updated = true;
+            break;
+        }
+    }
+
+    if (!updated) {
+        if (insertIdx >= 0) {
+            lines.insert(insertIdx, entry);
+        } else if (inSection) {
+            lines.append(entry);
+        } else {
+            lines.append(QString());
+            lines.append(QStringLiteral("[Software\\\\Wine\\\\DllOverrides]"));
+            lines.append(entry);
+        }
+    }
+
+    QSaveFile out(regPath);
+    out.setDirectWriteFallback(false);
+    if (!out.open(QIODevice::WriteOnly | QIODevice::Text)) {
+        if (errorOut)
+            *errorOut = out.errorString();
+        return false;
+    }
+    QTextStream ts(&out);
+    for (const QString &line : lines)
+        ts << line << '\n';
+    if (!out.commit()) {
+        if (errorOut)
+            *errorOut = out.errorString();
+        return false;
+    }
+    return true;
+}
+
+bool GameDetector::isVcRuntimeInstalled(const QString &prefixPath, bool is64Bit) {
+    if (prefixPath.isEmpty())
+        return false;
+    // Microsoft's native vcruntime140.dll is ~90-120 KB; Wine's builtin stub is ~57 KB.
+    const QString rel = is64Bit
+        ? QStringLiteral("drive_c/windows/system32/vcruntime140.dll")
+        : QStringLiteral("drive_c/windows/syswow64/vcruntime140.dll");
+    const QFileInfo fi(QDir(prefixPath).filePath(rel));
+    return fi.exists() && fi.size() > 75000;
+}
+
+QString GameDetector::findProtonWine(const QStringList &steamRoots) {
+    const QStringList libs = findSteamLibraries(steamRoots);
+    QStringList candidates;
+    for (const QString &lib : libs) {
+        // Prefer GE-Proton in compatibilitytools.d, then Proton in steamapps/common.
+        for (const QString &sub : {QStringLiteral("compatibilitytools.d"), QStringLiteral("steamapps/common")}) {
+            const QDir dir(QDir(lib).filePath(sub));
+            if (!dir.exists())
+                continue;
+            const auto entries = dir.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name | QDir::Reversed);
+            for (const auto &entry : entries) {
+                if (!entry.fileName().contains(QStringLiteral("Proton"), Qt::CaseInsensitive))
+                    continue;
+                for (const QString &binRel : {QStringLiteral("files/bin/wine"), QStringLiteral("dist/bin/wine")}) {
+                    const QString wine = QDir(entry.absoluteFilePath()).filePath(binRel);
+                    if (QFileInfo::exists(wine))
+                        candidates.append(wine);
+                }
+            }
+        }
+    }
+    if (!candidates.isEmpty())
+        return candidates.first();
+    return QStandardPaths::findExecutable(QStringLiteral("wine"));
 }
 
 QString GameDetector::readConsoleKey(const QString &iniPath) {
